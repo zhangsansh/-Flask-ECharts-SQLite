@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}房屋数据分析可视化及房价预测系统{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}" />
+  <script>
+    window.APP_THEME = {{ theme | tojson }};
+  </script>
+  <style id="theme-vars">
+    :root {
+      --bg-primary: {{ theme.bg_primary }};
+      --bg-secondary: {{ theme.bg_secondary }};
+      --accent: {{ theme.accent }};
+      --accent2: {{ theme.accent2 }};
+      --text: {{ theme.text }};
+      --text-muted: {{ theme.text_muted }};
+      --card-bg: {{ theme.card_bg }};
+      --border: {{ theme.border }};
+      --font: {{ theme.font_family }};
+    }
+    body { font-family: var(--font); }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts-gl@2.0.9/dist/echarts-gl.min.js"></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}app-scroll{% endblock %}">
+  {% block body %}{% endblock %}
+  <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

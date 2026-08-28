@@ -1,0 +1,59 @@
+﻿{% extends "base.html" %}
+{% from "macros.html" import topnav, bottombar with context %}
+{% block title %}可视化大屏 - 房屋数据分析系统{% endblock %}
+{% block body_class %}{% endblock %}
+{% block body %}
+<div class="screen">
+  {{ topnav('dashboard') }}
+  <div class="main-stage">
+    <div id="mainMap" class="map-fullscreen"></div>
+    <div class="breadcrumb-map" id="mapBreadcrumb">
+      <span data-level="world">世界</span>
+    </div>
+    <div class="map-level-hint" id="mapLevelHint">一级 · 世界地图</div>
+    <div class="overlay-layer">
+      <div class="kpi-row">
+        <div class="glass-panel kpi"><div class="num" id="kpiTotal">{{ stats.total }}</div><div class="lbl">房源总量</div></div>
+        <div class="glass-panel kpi"><div class="num" id="kpiPrice">{{ '%.0f'|format(stats.avg_price) }}</div><div class="lbl">平均总价(元)</div></div>
+        <div class="glass-panel kpi"><div class="num" id="kpiPps">{{ stats.avg_pps }}</div><div class="lbl">平均单价(元/㎡)</div></div>
+        <div class="glass-panel kpi"><div class="num" id="kpiStreet">{{ streets|length }}</div><div class="lbl">监测街道/子区</div></div>
+      </div>
+      <div class="glass-panel">
+        <h3 id="titleLeft1">区域均价 TOP</h3>
+        <div id="chartLeft1" class="chart-box"></div>
+      </div>
+      <div class="center-spacer"></div>
+      <div class="glass-panel">
+        <h3 id="titleRight1">物业类型结构</h3>
+        <div id="chartRight1" class="chart-box"></div>
+      </div>
+      <div class="glass-panel">
+        <h3 id="titleLeft2">拥堵 & 单价</h3>
+        <div id="chartLeft2" class="chart-box"></div>
+        <div class="legend-cong" style="margin-top:8px">
+          <span><i style="background:#3ecf8e"></i>畅通</span>
+          <span><i style="background:#f0c040"></i>缓行</span>
+          <span><i style="background:#e85d5d"></i>拥堵</span>
+        </div>
+        <div id="regionDetail" style="margin-top:10px;font-size:12px;color:var(--text-muted);line-height:1.7;max-height:72px;overflow:auto">
+          世界(一级) → 省级完整图(二级) → 地市完整图(三级) → 区县完整图(四级) → 街道拥堵；下钻自动生成区域数据并刷新图表
+        </div>
+      </div>
+      <div class="center-spacer"></div>
+      <div class="glass-panel">
+        <h3 id="titleRight2">建成年份趋势</h3>
+        <div id="chartRight2" class="chart-box"></div>
+      </div>
+    </div>
+  </div>
+  {{ bottombar() }}
+</div>
+<script>
+  window.DASH_STATS = {{ stats | tojson }};
+  window.DASH_STREETS = {{ streets | tojson }};
+  window.MAP_THEME = {{ theme.map_theme | tojson }};
+</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

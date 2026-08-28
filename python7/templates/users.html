@@ -1,0 +1,199 @@
+﻿{% extends "base.html" %}
+{% from "macros.html" import topnav, bottombar with context %}
+{% block title %}用户管理 - 房屋数据分析系统{% endblock %}
+{% block body %}
+<div class="page-wrap screen-scroll doubao-admin">
+  {{ topnav('users') }}
+  <div class="page-body">
+    <div class="doubao-page-head">
+      <div>
+        <h2 class="page-title" style="margin-bottom:6px">用户管理</h2>
+        <p class="doubao-sub">采用 SQLite 数据库 <code>users</code> 数据表存储；支持登录账号维护、角色权限与启停状态</p>
+      </div>
+      <div class="doubao-chip">SQLite · users 表 · 豆包风格</div>
+    </div>
+
+    <div class="doubao-stat-row">
+      <div class="doubao-stat"><div class="n" id="statTotal">{{ users|length }}</div><div class="l">用户总数</div></div>
+      <div class="doubao-stat"><div class="n" id="statAdmin">{{ users|selectattr('role','equalto','admin')|list|length }}</div><div class="l">管理员</div></div>
+      <div class="doubao-stat"><div class="n" id="statActive">{{ users|selectattr('is_active')|list|length }}</div><div class="l">启用中</div></div>
+    </div>
+
+    <div class="panel doubao-panel">
+      <h3>新增用户</h3>
+      <div class="form-grid">
+        <div class="form-group"><label>用户名 *</label><input id="nu_user" placeholder="唯一用户名" /></div>
+        <div class="form-group"><label>密码 *</label><input id="nu_pass" type="password" placeholder="登录密码" /></div>
+        <div class="form-group"><label>手机号</label><input id="nu_phone" placeholder="可用于手机号登录" /></div>
+        <div class="form-group"><label>邮箱</label><input id="nu_email" placeholder="选填" /></div>
+        <div class="form-group"><label>角色</label>
+          <select id="nu_role">
+            <option value="viewer">viewer 只读访客</option>
+            <option value="analyst">analyst 数据分析</option>
+            <option value="admin">admin 系统管理</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn-primary btn-doubao" type="button" id="btnAddUser" style="width:auto;padding:10px 28px;margin-top:8px">写入 SQLite 并添加</button>
+    </div>
+
+    <div class="panel doubao-panel" style="padding:0;overflow:hidden">
+      <div class="doubao-table-head">
+        <h3 style="margin:0">用户数据表</h3>
+        <div class="doubao-table-tools">
+          <input id="userSearch" class="doubao-search" placeholder="搜索用户名 / 手机 / 邮箱" />
+          <span class="doubao-sub" id="userCount">共 {{ users|length }} 人</span>
+        </div>
+      </div>
+      <div class="table-wrap" style="border:none;border-radius:0;max-height:calc(100vh - 420px)">
+        <table class="data-table" id="userTable">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>用户名</th>
+              <th>手机号</th>
+              <th>邮箱</th>
+              <th>角色</th>
+              <th>状态</th>
+              <th>重置密码</th>
+              <th>创建时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+            <tr data-id="{{ u.id }}" data-search="{{ u.username }} {{ u.phone or '' }} {{ u.email or '' }}">
+              <td>{{ u.id }}</td>
+              <td><strong>{{ u.username }}</strong></td>
+              <td><input class="inline-edit phone-edit" value="{{ u.phone or '' }}" placeholder="手机号" /></td>
+              <td><input class="inline-edit email-edit" value="{{ u.email or '' }}" placeholder="邮箱" /></td>
+              <td>
+                <select class="role-sel">
+                  <option value="viewer" {{ 'selected' if u.role=='viewer' else '' }}>viewer</option>
+                  <option value="analyst" {{ 'selected' if u.role=='analyst' else '' }}>analyst</option>
+                  <option value="admin" {{ 'selected' if u.role=='admin' else '' }}>admin</option>
+                </select>
+              </td>
+              <td>
+                <button type="button" class="status-pill {{ 'on' if u.is_active else 'off' }} btn-toggle"
+                  data-active="{{ 1 if u.is_active else 0 }}">
+                  {{ '启用' if u.is_active else '禁用' }}
+                </button>
+              </td>
+              <td><input class="inline-edit pwd-edit" type="password" placeholder="留空不改" /></td>
+              <td>{{ u.created_at }}</td>
+              <td class="ops">
+                <button class="btn-sm btn-save" type="button">保存</button>
+                <button class="btn-sm btn-danger btn-del" type="button">删除</button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {{ bottombar() }}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function toast(msg, ok) {
+  const el = document.createElement('div');
+  el.className = 'doubao-toast ' + (ok ? 'ok' : 'err');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.classList.add('show'), 10);
+  setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 250); }, 2200);
+}
+
+document.getElementById('userSearch').addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  let n = 0;
+  document.querySelectorAll('#userTable tr[data-id]').forEach(tr => {
+    const hit = !q || (tr.dataset.search || '').toLowerCase().includes(q);
+    tr.style.display = hit ? '' : 'none';
+    if (hit) n++;
+  });
+  document.getElementById('userCount').textContent = '共 ' + n + ' 人';
+});
+
+document.getElementById('btnAddUser').onclick = async () => {
+  const username = document.getElementById('nu_user').value.trim();
+  const password = document.getElementById('nu_pass').value;
+  if (!username || !password) { toast('请填写用户名和密码', false); return; }
+  const body = {
+    username,
+    password,
+    phone: document.getElementById('nu_phone').value.trim() || null,
+    email: document.getElementById('nu_email').value.trim() || null,
+    role: document.getElementById('nu_role').value,
+  };
+  const res = await fetch('/api/users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then(r => r.json());
+  if (res.ok) {
+    toast('已写入 SQLite users 表', true);
+    setTimeout(() => location.reload(), 500);
+  } else toast(res.msg || '添加失败', false);
+};
+
+document.querySelectorAll('#userTable tr[data-id]').forEach(tr => {
+  const id = tr.dataset.id;
+  tr.querySelector('.btn-save').onclick = async () => {
+    const pwd = tr.querySelector('.pwd-edit').value;
+    const body = {
+      role: tr.querySelector('.role-sel').value,
+      phone: tr.querySelector('.phone-edit').value.trim() || null,
+      email: tr.querySelector('.email-edit').value.trim() || null,
+    };
+    if (pwd) body.password = pwd;
+    const res = await fetch('/api/users/' + id, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(r => r.json());
+    if (res.ok) {
+      toast('已更新 SQLite 用户记录', true);
+      tr.querySelector('.pwd-edit').value = '';
+      tr.dataset.search = [
+        tr.querySelector('strong')?.textContent || '',
+        body.phone || '',
+        body.email || '',
+      ].join(' ');
+    } else toast(res.msg || '保存失败', false);
+  };
+
+  const toggle = tr.querySelector('.btn-toggle');
+  toggle.onclick = async () => {
+    const next = toggle.dataset.active === '1' ? 0 : 1;
+    const res = await fetch('/api/users/' + id, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ is_active: next }),
+    }).then(r => r.json());
+    if (res.ok) {
+      toggle.dataset.active = String(next);
+      toggle.textContent = next ? '启用' : '禁用';
+      toggle.classList.toggle('on', !!next);
+      toggle.classList.toggle('off', !next);
+      toast(next ? '用户已启用' : '用户已禁用', true);
+    } else toast(res.msg || '操作失败', false);
+  };
+
+  tr.querySelector('.btn-del').onclick = async () => {
+    if (!confirm('确认从 SQLite users 表删除该用户？')) return;
+    const res = await fetch('/api/users/' + id, { method: 'DELETE' }).then(r => r.json());
+    if (res.ok) {
+      tr.remove();
+      const n = document.querySelectorAll('#userTable tr[data-id]').length;
+      document.getElementById('userCount').textContent = '共 ' + n + ' 人';
+      document.getElementById('statTotal').textContent = n;
+      toast('用户已删除', true);
+    } else toast(res.msg || '删除失败', false);
+  };
+});
+</script>
+{% endblock %}

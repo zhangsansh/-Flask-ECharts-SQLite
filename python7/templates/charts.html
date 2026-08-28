@@ -1,0 +1,23 @@
+﻿{% extends "base.html" %}
+{% from "macros.html" import topnav, bottombar with context %}
+{% block title %}图表中心 - 房屋数据分析系统{% endblock %}
+{% block body %}
+<div class="page-wrap screen-scroll">
+  {{ topnav('charts') }}
+  <div class="page-body">
+    <h2 class="page-title">ECharts 多类型图表中心</h2>
+    <div class="pager" id="chartPager">
+      <a href="{{ url_for('charts_paged', page_id=1) }}" class="{{ 'active' if (page_id|default(1))==1 else '' }}">分页 1 · 趋势/柱状</a>
+      <a href="{{ url_for('charts_paged', page_id=2) }}" class="{{ 'active' if page_id|default(1)==2 else '' }}">分页 2 · 矩阵/河流</a>
+      <a href="{{ url_for('charts_paged', page_id=3) }}" class="{{ 'active' if page_id|default(1)==3 else '' }}">分页 3 · 关系/树</a>
+      <a href="{{ url_for('charts_paged', page_id=4) }}" class="{{ 'active' if page_id|default(1)==4 else '' }}">分页 4 · 三维/仪表</a>
+    </div>
+    <div class="grid-charts" id="chartGrid"></div>
+  </div>
+  {{ bottombar() }}
+</div>
+<script>window.CHART_PAGE = {{ page_id|default(1) }};</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

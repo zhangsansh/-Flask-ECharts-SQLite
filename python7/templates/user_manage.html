@@ -1,0 +1,255 @@
+﻿{% extends "base.html" %}
+{% from "macros.html" import topnav, bottombar with context %}
+{% block title %}用户权限管理 - 房屋数据分析系统{% endblock %}
+{% block body %}
+<div class="page-wrap screen-scroll doubao-admin">
+  {{ topnav('user_manage') }}
+  <div class="page-body">
+    <div class="doubao-page-head">
+      <div>
+        <h2 class="page-title" style="margin-bottom:6px">用户权限管理中心</h2>
+        <p class="doubao-sub">豆包风格管理界面 · 数据存于 SQLite <code>users</code> / <code>permissions</code> / <code>user_permissions</code> 表 · 可为用户单独增减功能权限</p>
+      </div>
+      <div class="doubao-chip">权限细粒度控制</div>
+    </div>
+
+    <div class="doubao-stat-row">
+      <div class="doubao-stat"><div class="n">{{ users|length }}</div><div class="l">用户数</div></div>
+      <div class="doubao-stat"><div class="n">{{ all_permissions|length }}</div><div class="l">权限项</div></div>
+      <div class="doubao-stat"><div class="n">{{ users|selectattr('is_active')|list|length }}</div><div class="l">启用中</div></div>
+    </div>
+
+    <div class="um-layout">
+      <div class="panel doubao-panel um-list">
+        <div class="doubao-table-head" style="padding:0 0 12px;border:none">
+          <h3 style="margin:0">用户列表</h3>
+          <input id="umSearch" class="doubao-search" placeholder="搜索用户" />
+        </div>
+        <div class="um-user-cards" id="userCards">
+          {% for u in users %}
+          <button type="button" class="um-user-card {{ 'active' if loop.first else '' }}"
+            data-id="{{ u.id }}"
+            data-role="{{ u.role }}"
+            data-active="{{ 1 if u.is_active else 0 }}"
+            data-phone="{{ u.phone or '' }}"
+            data-email="{{ u.email or '' }}"
+            data-username="{{ u.username }}"
+            data-perms="{{ u.permissions|join(',') }}">
+            <div class="um-avatar">{{ u.username[:1]|upper }}</div>
+            <div class="um-meta">
+              <div class="um-name">{{ u.username }}</div>
+              <div class="um-role">{{ u.role }} · {{ '启用' if u.is_active else '禁用' }}</div>
+            </div>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="panel doubao-panel um-detail">
+        <h3>权限配置</h3>
+        <p class="doubao-sub" id="umSelectedHint">请选择左侧用户</p>
+
+        <div class="form-grid" style="margin-top:12px">
+          <div class="form-group"><label>用户名</label><input id="um_username" disabled /></div>
+          <div class="form-group"><label>角色模板</label>
+            <select id="um_role">
+              <option value="viewer">viewer 访客模板</option>
+              <option value="analyst">analyst 分析模板</option>
+              <option value="admin">admin 管理模板</option>
+            </select>
+          </div>
+          <div class="form-group"><label>手机号</label><input id="um_phone" placeholder="手机号" /></div>
+          <div class="form-group"><label>邮箱</label><input id="um_email" placeholder="邮箱" /></div>
+          <div class="form-group"><label>重置密码</label><input id="um_password" type="password" placeholder="留空不修改" /></div>
+          <div class="form-group"><label>账号状态</label>
+            <select id="um_active">
+              <option value="1">启用</option>
+              <option value="0">禁用</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="um-perm-actions">
+          <button type="button" class="btn-sm" id="btnApplyRole">套用角色默认权限</button>
+          <button type="button" class="btn-sm" id="btnCheckAll">全选权限</button>
+          <button type="button" class="btn-sm" id="btnClearAll">清空权限</button>
+        </div>
+
+        <div class="um-perm-groups" id="permGroups">
+          {% for cat in perm_categories %}
+          <div class="um-perm-group">
+            <div class="um-perm-cat">{{ cat }}</div>
+            <div class="um-perm-grid">
+              {% for p in all_permissions if p.category == cat %}
+              <label class="um-perm-item">
+                <input type="checkbox" class="perm-cb" value="{{ p.code }}" />
+                <span>
+                  <b>{{ p.name }}</b>
+                  <small>{{ p.description }}</small>
+                </span>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div class="um-save-bar">
+          <button type="button" class="btn-primary btn-doubao" id="btnSaveUser" style="width:auto;padding:10px 28px">保存用户与权限</button>
+          <button type="button" class="btn-sm btn-danger" id="btnDeleteUser">删除用户</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel doubao-panel">
+      <h3>快速新增用户（含权限）</h3>
+      <div class="form-grid">
+        <div class="form-group"><label>用户名 *</label><input id="nu_user" /></div>
+        <div class="form-group"><label>密码 *</label><input id="nu_pass" type="password" /></div>
+        <div class="form-group"><label>手机号</label><input id="nu_phone" /></div>
+        <div class="form-group"><label>角色模板</label>
+          <select id="nu_role">
+            <option value="viewer">viewer</option>
+            <option value="analyst">analyst</option>
+            <option value="admin">admin</option>
+          </select>
+        </div>
+      </div>
+      <p class="doubao-sub" style="margin:8px 0">创建后将按角色模板自动写入默认权限，可再在上方精细调整。</p>
+      <button type="button" class="btn-primary btn-doubao" id="btnAddUser" style="width:auto;padding:10px 28px">创建用户</button>
+    </div>
+  </div>
+  {{ bottombar() }}
+</div>
+<script>
+  window.ROLE_DEFAULTS = {{ role_defaults | tojson }};
+  window.ALL_PERMS = {{ all_permissions | tojson }};
+</script>
+{% endblock %}
+{% block scripts %}
+<script>
+let currentId = null;
+
+function toast(msg, ok) {
+  const el = document.createElement('div');
+  el.className = 'doubao-toast ' + (ok ? 'ok' : 'err');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.classList.add('show'), 10);
+  setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 250); }, 2200);
+}
+
+function selectedPerms() {
+  return Array.from(document.querySelectorAll('.perm-cb:checked')).map(x => x.value);
+}
+
+function setPerms(codes) {
+  const set = new Set(codes || []);
+  document.querySelectorAll('.perm-cb').forEach(cb => { cb.checked = set.has(cb.value); });
+}
+
+function selectUser(card) {
+  document.querySelectorAll('.um-user-card').forEach(c => c.classList.remove('active'));
+  card.classList.add('active');
+  currentId = +card.dataset.id;
+  document.getElementById('umSelectedHint').textContent = '正在编辑：' + card.dataset.username;
+  document.getElementById('um_username').value = card.dataset.username;
+  document.getElementById('um_role').value = card.dataset.role;
+  document.getElementById('um_phone').value = card.dataset.phone || '';
+  document.getElementById('um_email').value = card.dataset.email || '';
+  document.getElementById('um_password').value = '';
+  document.getElementById('um_active').value = card.dataset.active || '1';
+  setPerms((card.dataset.perms || '').split(',').filter(Boolean));
+}
+
+document.querySelectorAll('.um-user-card').forEach(card => {
+  card.addEventListener('click', () => selectUser(card));
+});
+const first = document.querySelector('.um-user-card');
+if (first) selectUser(first);
+
+document.getElementById('umSearch').addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('.um-user-card').forEach(card => {
+    const hit = !q || (card.dataset.username || '').toLowerCase().includes(q)
+      || (card.dataset.phone || '').includes(q)
+      || (card.dataset.role || '').includes(q);
+    card.style.display = hit ? '' : 'none';
+  });
+});
+
+document.getElementById('btnApplyRole').onclick = () => {
+  const role = document.getElementById('um_role').value;
+  setPerms(window.ROLE_DEFAULTS[role] || []);
+  toast('已套用 ' + role + ' 默认权限（记得保存）', true);
+};
+document.getElementById('btnCheckAll').onclick = () => {
+  document.querySelectorAll('.perm-cb').forEach(cb => cb.checked = true);
+};
+document.getElementById('btnClearAll').onclick = () => {
+  document.querySelectorAll('.perm-cb').forEach(cb => cb.checked = false);
+};
+
+document.getElementById('btnSaveUser').onclick = async () => {
+  if (!currentId) { toast('请先选择用户', false); return; }
+  const body = {
+    role: document.getElementById('um_role').value,
+    phone: document.getElementById('um_phone').value.trim() || null,
+    email: document.getElementById('um_email').value.trim() || null,
+    is_active: +document.getElementById('um_active').value,
+    permissions: selectedPerms(),
+  };
+  const pwd = document.getElementById('um_password').value;
+  if (pwd) body.password = pwd;
+  const res = await fetch('/api/users/' + currentId, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then(r => r.json());
+  if (res.ok) {
+    toast('用户与权限已保存到 SQLite', true);
+    const card = document.querySelector('.um-user-card[data-id="' + currentId + '"]');
+    if (card) {
+      card.dataset.role = body.role;
+      card.dataset.phone = body.phone || '';
+      card.dataset.email = body.email || '';
+      card.dataset.active = String(body.is_active);
+      card.dataset.perms = (res.permissions || body.permissions).join(',');
+      card.querySelector('.um-role').textContent = body.role + ' · ' + (body.is_active ? '启用' : '禁用');
+    }
+  } else toast(res.msg || '保存失败', false);
+};
+
+document.getElementById('btnDeleteUser').onclick = async () => {
+  if (!currentId) return;
+  if (!confirm('确认删除该用户及其权限？')) return;
+  const res = await fetch('/api/users/' + currentId, { method: 'DELETE' }).then(r => r.json());
+  if (res.ok) {
+    toast('已删除', true);
+    setTimeout(() => location.reload(), 400);
+  } else toast(res.msg || '删除失败', false);
+};
+
+document.getElementById('btnAddUser').onclick = async () => {
+  const username = document.getElementById('nu_user').value.trim();
+  const password = document.getElementById('nu_pass').value;
+  if (!username || !password) { toast('请填写用户名和密码', false); return; }
+  const role = document.getElementById('nu_role').value;
+  const res = await fetch('/api/users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username,
+      password,
+      phone: document.getElementById('nu_phone').value.trim() || null,
+      role,
+      permissions: window.ROLE_DEFAULTS[role] || [],
+    }),
+  }).then(r => r.json());
+  if (res.ok) {
+    toast('用户已创建', true);
+    setTimeout(() => location.reload(), 400);
+  } else toast(res.msg || '创建失败', false);
+};
+</script>
+{% endblock %}

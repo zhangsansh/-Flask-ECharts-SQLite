@@ -1,0 +1,36 @@
+{% macro topnav(active) %}
+{% set is_admin = (role == 'admin') %}
+<div class="top-bar">
+  <div class="brand-title">房屋数据分析可视化及房价预测系统{% if is_admin %} · 超管{% endif %}</div>
+  <nav class="nav-links">
+    <a href="{{ url_for('dashboard') }}" class="{{ 'active' if active in ('dashboard','map') else '' }}">可视化大屏</a>
+    <a href="{{ url_for('charts_page') }}" class="{{ 'active' if active=='charts' else '' }}">图表中心</a>
+    <a href="{{ url_for('prediction_page') }}" class="{{ 'active' if active=='prediction' else '' }}">房价预测</a>
+    <a href="{{ url_for('data_page') }}" class="{{ 'active' if active=='data' else '' }}">数据管理</a>
+    <a href="{{ url_for('users_page') }}" class="{{ 'active' if active=='users' else '' }}">用户列表</a>
+    <a href="{{ url_for('user_manage_page') }}" class="{{ 'active' if active=='user_manage' else '' }}">用户权限</a>
+    <a href="{{ url_for('settings_page') }}" class="{{ 'active' if active=='settings' else '' }}">系统设置</a>
+    <a href="{{ url_for('theme_page') }}" class="{{ 'active' if active=='theme' else '' }}">主题样式</a>
+  </nav>
+  <div class="user-meta">
+    <span>{{ user.username if user else '' }} · {% if is_admin %}超级管理员{% else %}{{ role or '-' }}{% endif %}</span>
+    <a href="{{ url_for('logout') }}">退出</a>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro bottombar() %}
+<div class="bottom-bar">
+  <div class="footer-gallery">
+    <div class="thumb">楼盘</div>
+    <div class="thumb">街道</div>
+    <div class="thumb">户型</div>
+    <div class="thumb">热力</div>
+    <div class="thumb">预测</div>
+    <div class="footer-info">
+      数据来源：SQLite 房源样本库 · 支持世界/国家/省/市/街道钻取 · 拥堵着色 · 房价预测模型
+      <span style="float:right" id="clock"></span>
+    </div>
+  </div>
+</div>
+{% endmacro %}

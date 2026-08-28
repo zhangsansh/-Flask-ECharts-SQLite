@@ -1,0 +1,137 @@
+﻿{% extends "base.html" %}
+{% from "macros.html" import topnav, bottombar with context %}
+{% block title %}房价预测 - 房屋数据分析系统{% endblock %}
+{% block body %}
+<div class="page-wrap screen-scroll">
+  {{ topnav('prediction') }}
+  <div class="page-body">
+    <h2 class="page-title">房价预测 · 参数调试 / 图片识别</h2>
+    <div class="split-2">
+      <div class="panel">
+        <h3>手动参数调试</h3>
+        <div class="slider-group">
+          <label><span>建筑面积 (㎡)</span><span id="v_area">90</span></label>
+          <input type="range" id="area" min="30" max="400" value="90" />
+        </div>
+        <div class="slider-group">
+          <label><span>居室数量</span><span id="v_rooms">3</span></label>
+          <input type="range" id="rooms" min="1" max="8" value="3" />
+        </div>
+        <div class="slider-group">
+          <label><span>楼层</span><span id="v_floor">10</span></label>
+          <input type="range" id="floor" min="1" max="50" value="10" />
+        </div>
+        <div class="slider-group">
+          <label><span>建成年份</span><span id="v_year">2015</span></label>
+          <input type="range" id="build_year" min="1980" max="2025" value="2015" />
+        </div>
+        <div class="slider-group">
+          <label><span>拥堵指数</span><span id="v_cong">50</span></label>
+          <input type="range" id="congestion" min="0" max="100" value="50" />
+        </div>
+        <div class="form-group">
+          <label>城市</label>
+          <select id="city">
+            <option>北京市</option><option>上海市</option><option>广州市</option>
+            <option>深圳市</option><option>杭州市</option><option>成都市</option>
+            <option>纽约市</option><option>东京</option><option>伦敦</option>
+          </select>
+        </div>
+        <button class="btn-primary" type="button" id="btnPredict">开始预测</button>
+        <div class="predict-result" id="predResult">—</div>
+        <div style="color:var(--text-muted);font-size:13px" id="predUnit"></div>
+        <div id="predChart" style="height:260px;margin-top:12px"></div>
+      </div>
+      <div class="panel">
+        <h3>上传楼盘/户型图片预测</h3>
+        <div class="form-group">
+          <label>选择图片</label>
+          <input type="file" id="imgFile" accept="image/*" />
+        </div>
+        <div id="imgPreview" style="min-height:180px;border:1px dashed var(--border);border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);margin-bottom:12px;overflow:hidden;background:rgba(0,0,0,0.2)">
+          预览区域
+        </div>
+        <button class="btn-primary" type="button" id="btnImgPredict">图片辅助预测</button>
+        <div class="predict-result" id="imgPredResult">—</div>
+        <div style="color:var(--text-muted);font-size:13px" id="imgPredExtra"></div>
+        <p style="margin-top:16px;font-size:12px;color:var(--text-muted);line-height:1.7">
+          说明：滑条可调节全部关键参数；图片预测会根据亮度与色调推断拥堵指数并对价格微调（演示模型）。
+          页面支持滚动条浏览全部内容。
+        </p>
+      </div>
+    </div>
+  </div>
+  {{ bottombar() }}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const ids = ['area','rooms','floor','build_year','congestion'];
+  const map = { area:'v_area', rooms:'v_rooms', floor:'v_floor', build_year:'v_year', congestion:'v_cong' };
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => { document.getElementById(map[id]).textContent = el.value; });
+  });
+
+  const chart = echarts.init(document.getElementById('predChart'));
+  const c = HV.chartColors();
+  function drawGauge(price, unit) {
+    chart.setOption({
+      backgroundColor: 'transparent',
+      series: [{
+        type: 'gauge', min: 0, max: Math.max(price * 1.4, 1e6),
+        axisLine: { lineStyle: { width: 12, color: [[0.3, c.accent2],[0.7, c.accent],[1, '#e85d5d']] } },
+        detail: { formatter: v => (v/10000).toFixed(1)+' 万', color: c.text, fontSize: 16 },
+        data: [{ value: price, name: '预测总价' }],
+        title: { color: c.muted },
+        pointer: { itemStyle: { color: c.accent } },
+      }],
+    });
+  }
+
+  function payload() {
+    return {
+      area: +document.getElementById('area').value,
+      rooms: +document.getElementById('rooms').value,
+      floor: +document.getElementById('floor').value,
+      build_year: +document.getElementById('build_year').value,
+      congestion: +document.getElementById('congestion').value,
+      city: document.getElementById('city').value,
+    };
+  }
+
+  document.getElementById('btnPredict').onclick = async () => {
+    const res = await fetch('/api/predict', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload()),
+    }).then(r => r.json());
+    document.getElementById('predResult').textContent = '¥ ' + Number(res.predicted_price).toLocaleString();
+    document.getElementById('predUnit').textContent = '单价约 ' + res.unit_price + ' 元/㎡';
+    drawGauge(res.predicted_price, res.unit_price);
+  };
+
+  document.getElementById('imgFile').onchange = (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    document.getElementById('imgPreview').innerHTML = `<img src="${url}" style="max-width:100%;max-height:280px;object-fit:contain" />`;
+  };
+
+  document.getElementById('btnImgPredict').onclick = async () => {
+    const f = document.getElementById('imgFile').files[0];
+    if (!f) { alert('请先选择图片'); return; }
+    const fd = new FormData();
+    fd.append('image', f);
+    const p = payload();
+    Object.keys(p).forEach(k => fd.append(k, p[k]));
+    const res = await fetch('/api/predict/image', { method: 'POST', body: fd }).then(r => r.json());
+    document.getElementById('imgPredResult').textContent = '¥ ' + Number(res.predicted_price).toLocaleString();
+    document.getElementById('imgPredExtra').textContent =
+      `单价 ${res.unit_price} 元/㎡ · 推断拥堵指数 ${res.inferred_congestion}`;
+    drawGauge(res.predicted_price, res.unit_price);
+  };
+  window.addEventListener('resize', () => chart.resize());
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,62 @@
+﻿{% extends "base.html" %}
+{% from "macros.html" import topnav, bottombar with context %}
+{% block title %}系统设置 - 房屋数据分析系统{% endblock %}
+{% block body %}
+<div class="page-wrap screen-scroll">
+  {{ topnav('settings') }}
+  <div class="page-body">
+    <h2 class="page-title">系统设置 · 数据库连接</h2>
+    <div class="panel">
+      <h3>数据库连接配置</h3>
+      <div class="form-grid">
+        <div class="form-group"><label>类型</label>
+          <select id="db_type">
+            <option value="sqlite" {{ 'selected' if db_config.db_type=='sqlite' else '' }}>SQLite</option>
+            <option value="mysql" {{ 'selected' if db_config.db_type=='mysql' else '' }}>MySQL</option>
+            <option value="postgres" {{ 'selected' if db_config.db_type=='postgres' else '' }}>PostgreSQL</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Host</label><input id="host" value="{{ db_config.host or '' }}" /></div>
+        <div class="form-group"><label>Port</label><input id="port" type="number" value="{{ db_config.port or '' }}" /></div>
+        <div class="form-group"><label>数据库名</label><input id="database_name" value="{{ db_config.database_name or '' }}" /></div>
+        <div class="form-group"><label>用户名</label><input id="username" value="{{ db_config.username or '' }}" /></div>
+        <div class="form-group"><label>密码</label><input id="password" type="password" placeholder="留空不修改" /></div>
+        <div class="form-group" style="grid-column:1/-1"><label>SQLite 路径</label><input id="sqlite_path" value="{{ db_config.sqlite_path or '' }}" /></div>
+      </div>
+      <button class="btn-sm" type="button" id="btnSaveDb">保存连接配置</button>
+      <p style="margin-top:12px;font-size:12px;color:var(--text-muted)">当前运行默认使用本地 SQLite。修改配置会写入设置表，便于扩展外部数据库。</p>
+    </div>
+    <div class="panel">
+      <h3>权限说明</h3>
+      <div class="table-wrap" style="max-height:none">
+        <table class="data-table">
+          <thead><tr><th>角色</th><th>可视化大屏</th><th>图表/预测</th><th>数据管理</th><th>用户管理</th><th>主题/设置</th></tr></thead>
+          <tbody>
+            <tr><td>admin</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>analyst</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>主题</td></tr>
+            <tr><td>viewer</td><td>✓</td><td>✓</td><td>—</td><td>—</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {{ bottombar() }}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('btnSaveDb').onclick = async () => {
+  const body = {
+    db_type: document.getElementById('db_type').value,
+    host: document.getElementById('host').value,
+    port: document.getElementById('port').value || null,
+    database_name: document.getElementById('database_name').value,
+    username: document.getElementById('username').value,
+    password: document.getElementById('password').value,
+    sqlite_path: document.getElementById('sqlite_path').value,
+  };
+  const res = await fetch('/api/dbconfig', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) }).then(r=>r.json());
+  alert(res.ok ? '已保存' : '失败');
+};
+</script>
+{% endblock %}

@@ -1,0 +1,107 @@
+﻿{% extends "base.html" %}
+{% from "macros.html" import topnav, bottombar with context %}
+{% block title %}主题样式 - 房屋数据分析系统{% endblock %}
+{% block body %}
+<div class="page-wrap screen-scroll">
+  {{ topnav('theme') }}
+  <div class="page-body">
+    <h2 class="page-title">系统样式设置</h2>
+    <div class="panel">
+      <h3>外观配置</h3>
+      <div class="form-grid">
+        <div class="form-group color-pick"><label>主背景</label><input type="color" id="bg_primary" value="{{ theme.bg_primary }}" /><input id="bg_primary_t" value="{{ theme.bg_primary }}" /></div>
+        <div class="form-group color-pick"><label>次背景</label><input type="color" id="bg_secondary" value="{{ theme.bg_secondary }}" /><input id="bg_secondary_t" value="{{ theme.bg_secondary }}" /></div>
+        <div class="form-group color-pick"><label>强调色</label><input type="color" id="accent" value="{{ theme.accent }}" /><input id="accent_t" value="{{ theme.accent }}" /></div>
+        <div class="form-group color-pick"><label>辅助色</label><input type="color" id="accent2" value="{{ theme.accent2 }}" /><input id="accent2_t" value="{{ theme.accent2 }}" /></div>
+        <div class="form-group color-pick"><label>文字色</label><input type="color" id="text" value="{{ theme.text }}" /><input id="text_t" value="{{ theme.text }}" /></div>
+        <div class="form-group color-pick"><label>次要文字</label><input type="color" id="text_muted" value="{{ theme.text_muted }}" /><input id="text_muted_t" value="{{ theme.text_muted }}" /></div>
+        <div class="form-group"><label>卡片背景(可含透明)</label><input id="card_bg" value="{{ theme.card_bg }}" /></div>
+        <div class="form-group"><label>边框色</label><input id="border" value="{{ theme.border }}" /></div>
+        <div class="form-group"><label>字体</label>
+          <select id="font_family">
+            <option value="'Noto Sans SC', 'Segoe UI', sans-serif">Noto Sans SC</option>
+            <option value="'Microsoft YaHei', sans-serif">微软雅黑</option>
+            <option value="Georgia, 'Noto Serif SC', serif">衬线</option>
+            <option value="'DIN Alternate', 'Segoe UI', sans-serif">DIN / 数字风</option>
+          </select>
+        </div>
+        <div class="form-group"><label>图表主题</label>
+          <select id="chart_theme">
+            <option value="dark" {{ 'selected' if theme.chart_theme=='dark' else '' }}>dark</option>
+            <option value="light" {{ 'selected' if theme.chart_theme=='light' else '' }}>light</option>
+          </select>
+        </div>
+        <div class="form-group"><label>地图主题</label>
+          <select id="map_theme">
+            <option value="housing" {{ 'selected' if theme.map_theme=='housing' else '' }}>房产</option>
+            <option value="congestion" {{ 'selected' if theme.map_theme=='congestion' else '' }}>拥堵</option>
+            <option value="price" {{ 'selected' if theme.map_theme=='price' else '' }}>房价</option>
+            <option value="night" {{ 'selected' if theme.map_theme=='night' else '' }}>夜景</option>
+          </select>
+        </div>
+      </div>
+      <div class="toolbar" style="margin-top:12px">
+        <button class="btn-sm" type="button" id="btnPreview">预览</button>
+        <button class="btn-sm" type="button" id="btnSaveTheme">保存主题</button>
+        <button class="btn-sm" type="button" id="btnResetTheme">恢复默认</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>预览卡片</h3>
+      <div class="glass-panel" style="max-width:360px">
+        <h3>示例标题</h3>
+        <p style="color:var(--text-muted);font-size:13px">背景、字体与强调色将作用于全站大屏与表格。</p>
+        <button class="btn-primary" type="button" style="width:auto;padding:10px 24px;margin-top:10px">示例按钮</button>
+      </div>
+    </div>
+  </div>
+  {{ bottombar() }}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function syncColor(id) {
+  const c = document.getElementById(id);
+  const t = document.getElementById(id + '_t');
+  if (!c || !t) return;
+  c.addEventListener('input', () => t.value = c.value);
+  t.addEventListener('input', () => { if(/^#/.test(t.value)) c.value = t.value; });
+}
+['bg_primary','bg_secondary','accent','accent2','text','text_muted'].forEach(syncColor);
+
+function collect() {
+  return {
+    bg_primary: document.getElementById('bg_primary_t').value,
+    bg_secondary: document.getElementById('bg_secondary_t').value,
+    accent: document.getElementById('accent_t').value,
+    accent2: document.getElementById('accent2_t').value,
+    text: document.getElementById('text_t').value,
+    text_muted: document.getElementById('text_muted_t').value,
+    card_bg: document.getElementById('card_bg').value,
+    border: document.getElementById('border').value,
+    font_family: document.getElementById('font_family').value,
+    chart_theme: document.getElementById('chart_theme').value,
+    map_theme: document.getElementById('map_theme').value,
+  };
+}
+document.getElementById('btnPreview').onclick = () => HV.applyThemeVars(collect());
+document.getElementById('btnSaveTheme').onclick = async () => {
+  const theme = collect();
+  const res = await fetch('/api/theme', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(theme) }).then(r=>r.json());
+  if (res.ok) { HV.applyThemeVars(res.theme); alert('主题已保存'); }
+};
+document.getElementById('btnResetTheme').onclick = () => {
+  const d = { bg_primary:'#0a1628', bg_secondary:'#12253f', accent:'#c9a227', accent2:'#3d8bfd',
+    text:'#e8eef7', text_muted:'#8fa3bf', card_bg:'rgba(18, 37, 63, 0.72)', border:'rgba(201, 162, 39, 0.35)',
+    font_family:"'Noto Sans SC', 'Segoe UI', sans-serif", chart_theme:'dark', map_theme:'housing' };
+  Object.keys(d).forEach(k => {
+    const el = document.getElementById(k) || document.getElementById(k + '_t');
+    if (document.getElementById(k)) document.getElementById(k).value = d[k];
+    if (document.getElementById(k + '_t')) document.getElementById(k + '_t').value = d[k];
+  });
+  document.getElementById('card_bg').value = d.card_bg;
+  document.getElementById('border').value = d.border;
+  HV.applyThemeVars(d);
+};
+</script>
+{% endblock %}
